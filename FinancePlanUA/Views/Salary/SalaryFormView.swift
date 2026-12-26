@@ -9,16 +9,28 @@ import SwiftUI
 
 struct SalaryFormView: View {
     @Binding var salary: Double
-    @Binding var currency: Currency
-    
+    let currency: Currency
+    @FocusState private var isFocused: Bool
+
     var body: some View {
-        HStack(alignment: .bottom) {
+        HStack(alignment: .firstTextBaseline) {
             Text("Salary:")
             TextField("Your salary", value: $salary, format: .number)
-                .keyboardType(.numbersAndPunctuation)
+                .keyboardType(.decimalPad)
+                .focused($isFocused)
             Text(currency.rawValue)
+                .foregroundStyle(.secondary)
         }
         .font(.title2)
-        .foregroundStyle(.foreground)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                if isFocused {
+                    Button("Done") {
+                        isFocused = false
+                    }
+                }
+            }
+        }
     }
 }

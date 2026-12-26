@@ -5,46 +5,61 @@
 //  Created by Vlady Todorchuk on 09.05.2025.
 //
 
+import SwiftData
 import SwiftUI
 
 struct AllocationDetailsView: View {
-    @State private var dragOffset: CGSize = .zero
-    @State private var isDismissing = false
-    
-    @State var allocation: Allocation
-    
+    let allocation: Allocation
     @Binding var selectedAllocation: Allocation?
-    @Binding var salary: Double
-    @Binding var currency: Currency
-    
+    let salary: Double
+    let currency: Currency
+
+    @State private var dragOffset: CGSize = .zero
+    @State private var isShowingAddTransaction = false
+
     var body: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(.thickMaterial.opacity(0.8))
-            .frame(height: 120)
+            .fill(.thickMaterial)
+            .frame(height: 130)
             .padding()
             .overlay {
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(allocation.purpose.capitalized)
+                            .font(.headline)
                         Text(allocation.percent, format: .percent)
-                        Text(salary * allocation.percent, format: .currency(code: currency.rawValue.uppercased()))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(
+                            allocation.allocatedAmount(for: salary),
+                            format: .currency(code: currency.rawValue)
+                        )
+                        if allocation.spentAmount > 0 {
+                            Text("Spent: \(allocation.spentAmount.formatted(.currency(code: currency.rawValue)))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+
                     Spacer()
-                    VStack (alignment: .leading) {
-                        Text("Transaction")
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Transactions")
+                            .font(.subheadline)
                             .bold()
-                        
-                        NavigationLink {
-                            Text("Add")
+
+                        Button {
+                            isShowingAddTransaction = true
                         } label: {
                             Label("Add", systemImage: "plus.app")
                         }
+
                         NavigationLink {
-                            Text("View")
+                            TransactionsListContentView(filterAllocation: allocation)
+                                .navigationTitle(allocation.purpose.capitalized)
                         } label: {
-                            Label("View", systemImage: "chevron.right.square")
+                            Label("View (\(allocation.transactions.count))", systemImage: "chevron.right.square")
                         }
-                        
                     }
                 }
                 .foregroundStyle(.primary)
@@ -60,14 +75,11 @@ struct AllocationDetailsView: View {
                     }
                     .onEnded { value in
                         if abs(value.translation.width) > 100 {
-                            withAnimation(.easeOut(duration: 0.3)) {
+                            withAnimation(.easeOut(duration: 0.25)) {
                                 dragOffset.width = value.translation.width > 0 ? 500 : -500
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                withAnimation {
-                                    selectedAllocation = nil
-                                    dragOffset = .zero
-                                }
+                            } completion: {
+                                selectedAllocation = nil
+                                dragOffset = .zero
                             }
                         } else {
                             withAnimation {
@@ -76,13 +88,24 @@ struct AllocationDetailsView: View {
                         }
                     }
             )
+            .sheet(isPresented: $isShowingAddTransaction) {
+                TransactionFormView(defaultCurrency: currency, preselectedAllocation: allocation)
+            }
     }
 }
 
 #Preview {
-    @Previewable @State var selectedAllocation: Allocation? = .init(percent: 100, purpose: "Investment")
-    @Previewable @State var currency: Currency = .usd
-    @Previewable @State var salary: Double = 1500
-    
-    AllocationDetailsView(allocation: selectedAllocation!, selectedAllocation: $selectedAllocation, salary: $salary, currency: $currency)
+    @Previewable @State var selectedAllocation: Allocation? = .init(percent: 0.3, purpose: "Investment")
+
+    NavigationStack {
+        if let allocation = selectedAllocation {
+            AllocationDetailsView(
+                allocation: allocation,
+                selectedAllocation: $selectedAllocation,
+                salary: 1500,
+                currency: .usd
+            )
+        }
+    }
+    .modelContainer(for: [Allocation.self, Transaction.self], inMemory: true)
 }

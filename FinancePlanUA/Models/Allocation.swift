@@ -9,33 +9,23 @@ import Foundation
 import SwiftData
 
 @Model
-final class Allocation: Identifiable {
-    var id = UUID()
-    
+final class Allocation {
     var percent: Double
     var purpose: String
-    
+
+    @Relationship(deleteRule: .cascade, inverse: \Transaction.allocation)
+    var transactions: [Transaction] = []
+
     init(percent: Double, purpose: String) {
         self.percent = percent
         self.purpose = purpose
     }
-}
 
-enum Currency: String, CaseIterable, Codable {
-    case usd = "USD"
-    case euro = "EUR"
-    case uah = "UAH"
-    
-    func getCurrency(_ string: String) -> Currency {
-        switch string {
-            case "USD":
-            return .usd
-        case "EUR":
-            return .euro
-        case "UAH":
-            return .uah
-        default:
-            return .usd
-        }
+    func allocatedAmount(for salary: Double) -> Double {
+        salary * percent
+    }
+
+    var spentAmount: Double {
+        transactions.reduce(0) { $0 + $1.amount }
     }
 }

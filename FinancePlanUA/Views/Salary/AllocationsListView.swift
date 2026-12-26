@@ -1,51 +1,82 @@
 //
-//  AllocationsView.swift
+//  AllocationsListView.swift
 //  FinancePlanUA
 //
 //  Created by Vlady Todorchuk on 09.05.2025.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct AllocationsListView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var allocations: [Allocation]
-    
-    @Binding var currency: Currency
-    @Binding var salary: Double
-    
+    @Query(sort: \Allocation.percent, order: .reverse) private var allocations: [Allocation]
+
+    let currency: Currency
+    let salary: Double
+
     @State private var selectedAllocation: Allocation?
-    
+
     var body: some View {
-        List {
-            ForEach(allocations) { allocation in
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading) {
-                        Text(allocation.percent, format: .percent)
-                        Text(salary * allocation.percent, format: .currency(code: currency.rawValue.uppercased()))
+        Group {
+            if allocations.isEmpty {
+                ContentUnavailableView(
+                    "No Allocations Yet",
+                    systemImage: "chart.pie",
+                    description: Text("Tap Add to split your salary into budget categories.")
+                )
+            } else {
+                List {
+                    ForEach(allocations) { allocation in
+                        Button {
+                            withAnimation {
+                                selectedAllocation = allocation
+                            }
+                        } label: {
+                            HStack(alignment: .bottom) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(allocation.percent, format: .percent)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Text(
+                                        allocation.allocatedAmount(for: salary),
+                                        format: .currency(code: currency.rawValue)
+                                    )
+                                    .font(.headline)
+                                }
+                                Spacer()
+                                Text(allocation.purpose.capitalized)
+                                    .font(.body)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    Spacer()
-                    Text(allocation.purpose.capitalized)
+                    .onDelete(perform: deleteAllocations)
                 }
-                .onTapGesture {
-                    withAnimation {
-                        selectedAllocation = allocation
-                    }
-                }
-            }
-            .onDelete { (indexSet) in
-                withAnimation {
-                    for index in indexSet {
-                        modelContext.delete(allocations[index])
-                    }
-                }
+                .listStyle(.plain)
             }
         }
-        .listStyle(.plain)
         .safeAreaInset(edge: .bottom) {
             if let allocation = selectedAllocation {
-                AllocationDetailsView(allocation: allocation, selectedAllocation: $selectedAllocation, salary: $salary, currency: $currency)
+                AllocationDetailsView(
+                    allocation: allocation,
+                    selectedAllocation: $selectedAllocation,
+                    salary: salary,
+                    currency: currency
+                )
+            }
+        }
+    }
+
+    private func deleteAllocations(at offsets: IndexSet) {
+        withAnimation {
+            for index in offsets {
+                let item = allocations[index]
+                if selectedAllocation == item {
+                    selectedAllocation = nil
+                }
+                modelContext.delete(item)
             }
         }
     }

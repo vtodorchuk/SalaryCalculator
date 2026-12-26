@@ -5,80 +5,77 @@
 //  Created by Vlady Todorchuk on 09.05.2025.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct AllocationFormView: View {
     @Environment(\.modelContext) private var modelContext
-    
-    @State private var allocationPercentage: Double = 0
-    @State private var allocationPurpose = ""
-    
-    @Query private var allocations: [Allocation]
-    @Binding var salary: Double
-    @Binding var currency: Currency
-    @Binding var isAddAllocationForm: Bool
-    
+    @Environment(\.dismiss) private var dismiss
+
+    let salary: Double
+    let currency: Currency
+
+    @State private var percentagePoints: Double = 10
+    @State private var purpose = ""
+
+    private var fraction: Double {
+        max(0, percentagePoints) / 100.0
+    }
+
+    private var isValid: Bool {
+        percentagePoints > 0 && !purpose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
-        VStack {
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("Allocation:")
-                    TextField("Allocation", value: $allocationPercentage, format: .percent)
-                        .keyboardType(.decimalPad)
+        NavigationStack {
+            Form {
+                Section("Category Details") {
+                    TextField("Purpose (e.g. Savings, Rent)", text: $purpose)
+
+                    HStack {
+                        Text("Share (%)")
+                        Spacer()
+                        TextField("10", value: $percentagePoints, format: .number)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
                 }
-                Divider()
-                HStack {
-                    Text("Purpose:")
-                    TextField("", text: $allocationPurpose)
-                }
-                Divider()
-                HStack {
-                    Text("Amount:")
-                    Text(salary * allocationPercentage, format: .currency(code: currency.rawValue.uppercased()))
+
+                Section("Preview") {
+                    HStack {
+                        Text("Allocated Amount")
+                        Spacer()
+                        Text(salary * fraction, format: .currency(code: currency.rawValue))
+                            .bold()
+                    }
                 }
             }
-            
-            Button {
-                withAnimation {
-                    isAddAllocationForm.toggle()
-                    
-                    let newAllocation = Allocation(
-                        percent: allocationPercentage,
-                        purpose: allocationPurpose
-                    )
-                    modelContext.insert(newAllocation)
-                    
-                    allocationPercentage = 0
-                    allocationPurpose = ""
-                }
-            } label: {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.primary)
-                    .frame(height: 30)
-                    .overlay {
-                        Image(systemName: "plus.circle")
-                            .foregroundStyle(.background)
+            .fontDesign(.monospaced)
+            .navigationTitle("New Allocation")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
                     }
-            }
-            
-            Button {
-                withAnimation() {
-                    isAddAllocationForm.toggle()
                 }
-            } label: {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.primary)
-                    .frame(height: 30)
-                    .overlay {
-                        Text("Cancel")
-                            .foregroundStyle(.background)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        saveAllocation()
                     }
+                    .disabled(!isValid)
+                }
             }
         }
-        .foregroundStyle(.primary)
-        .padding()
-        .presentationDetents([.medium, .fraction(0.2)])
-        .transition(.slide)
+        .presentationDetents([.medium])
+    }
+
+    private func saveAllocation() {
+        let trimmedPurpose = purpose.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isValid else { return }
+
+        let newAllocation = Allocation(percent: fraction, purpose: trimmedPurpose)
+        modelContext.insert(newAllocation)
+        dismiss()
     }
 }
